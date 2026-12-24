@@ -12,6 +12,21 @@ const generateToken = (id: string) => {
   });
 };
 
+// check if user is admin
+
+const getAdminStatus = (email: string | null | undefined): boolean => {
+  if (!email) return false;
+
+  const adminEmails = process.env.ADMIN_EMAILS
+    ? process.env.ADMIN_EMAILS.split(",").map((e) =>
+        e.trim().toLocaleLowerCase(),
+      )
+    : [];
+
+  return adminEmails.includes(email.toLocaleLowerCase());
+};
+
+//register:
 // POST /api/auth/register
 export const register = async (req: Request, res: Response) => {
   const { name, email, password } = req.body;
@@ -39,4 +54,52 @@ export const register = async (req: Request, res: Response) => {
       password: hashedPassword,
     },
   });
+
+  const token = generateToken(user.id);
+
+  const userData: any = { ...user };
+  delete userData.password;
+
+  userData.isAdmin = getAdminStatus(userData.email);
+
+  res.status(201).json({ user: userData, token });
+};
+
+//Login:
+// POST /api/auth/login
+export const login = async (req: Request, res: Response) => {
+  const { email, password } = req.body;
+
+  if (!email || !password) {
+    return res
+      .status(400)
+      .json({ message: "Please provide email and password" });
+  }
+
+  const user = await prisma.user.findUnique({
+    where: { email: email.toLowerCase() },
+    include: {
+      addresses: true,
+    },
+  });
+
+  if (!user) {
+    return res.status(401).json({ message: "Invalid email or password" });
+  }
+  const isMatch = await bcrypt.compare(password, user.password);
+
+  if (!isMatch) {
+    return res.status(401).json({
+      message: "Invalid email or password",
+    });
+  }
+
+  const token = generateToken(user.id);
+
+  const userData: any = { ...user };
+  delete userData.password;
+
+  userData.isAdmin = getAdminStatus(userData.email);
+
+  res.json({ user: userData, token });
 };
