@@ -2,7 +2,7 @@ import { createTransport } from "nodemailer";
 
 // Create a transporter using SMTP
 const transporter = createTransport({
-  host: "smtp.example.com",
+  host: "smtp-relay.brevo.com",
   port: 587,
   //   secure: false, // use STARTTLS (upgrade connection to TLS after connecting)
   auth: {
@@ -11,4 +11,22 @@ const transporter = createTransport({
   },
 });
 
-const sendEmail = (async() = {});
+const sendEmail = async ({
+  to,
+  subject,
+  body,
+}: {
+  to: string;
+  subject: string;
+  body: string;
+}) => {
+  const response = await transporter.sendMail({
+    from: process.env.SENDER_EMAIL,
+    to,
+    subject,
+    html: body,
+  });
+  return response;
+};
+
+export default sendEmail;
